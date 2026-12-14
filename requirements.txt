@@ -1,0 +1,10 @@
+# Versions used for the paper (Python 3.10, Windows 11, one NVIDIA RTX 5070 Ti, CUDA 13.0).
+# Install PyTorch for your CUDA version from https://pytorch.org first.
+numpy==2.2.6
+scipy==1.15.3
+scikit-learn==1.7.2
+torch==2.11.0
+mne==1.12.1          # MPED: interpolation of bad channels
+matplotlib==3.10.8
+joblib==1.5.3
+threadpoolctl==3.6.0
