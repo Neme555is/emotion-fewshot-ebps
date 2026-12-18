@@ -6,7 +6,7 @@ usage: python scripts/13_paper_numbers.py   -> results/paper_numbers.md and resu
 Accuracies are averaged within subjects first and given in percent (balanced accuracy on MPED). A comparison is the
 paired per-subject difference in percentage points (pp), written as "method minus comparator". Each comparison has a
 fixed item number that seeds its bootstrap stream (ebps/stats.py), so its intervals are reproducible. Comparisons
-in a claim family (Table I) get Bonferroni-adjusted simultaneous 90% intervals for the complete family fixed before
+in a claim family (Section III-D) get Bonferroni-adjusted simultaneous 90% intervals for the complete family fixed before
 the runs, which also holds items not reported in the paper (another feature set, a per-feature shrinkage variant);
 the other comparisons are descriptive, with unadjusted 95% intervals. The paper groups the verdict "not higher by
 delta" (upper bound below delta, lower bound at or below -delta) with "inconclusive".
@@ -28,7 +28,7 @@ KS = {'faced': KF, 'mped': KM}
 NAME = {'faced': 'FACED', 'mped': 'MPED'}
 BACKBONES = {'de': 'MLP on DE windows', 'cnn': 'EEGNet on EEG', 'gnn': 'DGCNN on DE windows'}
 
-# Claim families (Table I): reported items (complete family fixed before the runs)
+# Claim families (Section III-D): reported items (complete family fixed before the runs)
 FAMILIES = [('Versus published few-shot methods', 'EBPS - M, 5 methods', '15 (30)', '15 (30)'),
             ('Versus FACE', 'EBPS - FACE; on MPED also the gain difference', '3 (6)', '6 (9)'),
             ('Closed-form coefficient', 'EBPS - (rho, kappa) grid, EBPS - (c = 1), EBPS - within-target '
@@ -180,7 +180,7 @@ def data_section(out):
                    f'{np.median(a):.3f}')
 
 
-def table2(out):
+def accuracy_table(out):
     rows = [('Population model', lambda ds, K: R.lin(ds, 'population', K)),
             ('MAP calibration', lambda ds, K: R.lin(ds, 'map', K))]
     rows += [(m, lambda ds, K, m=m: R.few(ds, m, K)) for m in PUB]
@@ -221,7 +221,7 @@ def table2(out):
                + ', '.join(f'{NAME[ds]} K={K}' for (ds, K), st in d if st['ci95'][0] > 0 or st['ci95'][1] < 0))
 
 
-def table3(out):
+def published_differences(out):
     res = {}
     for ds, base, item0, n in (('faced', 'published', 107001, 30), ('mped', 'published', 4001, 30)):
         for j, m in enumerate(PUB):
@@ -246,13 +246,42 @@ def table3(out):
         two = [res[(m, ds, K)] for m in PUB[:2] for K in K3]
         three = [res[(m, ds, K)] for m in META for K in K3]
         fc = [res[('FACE', ds, K)] for K in K3]
-        out += [f'- {NAME[ds]}: ITSA and MetaBaseline, higher by >= delta in '
+        both = two + three + fc
+        out += [f'- {NAME[ds]}: all six methods: higher by >= delta in {sum(s["verdict"] == stats.HIGHER for s in both)}, '
+                f'lower in {sum(s["verdict"] == stats.LOWER for s in both)}, inconclusive in '
+                f'{sum(s["verdict"] == stats.INCONCLUSIVE for s in both)} of {len(both)}, {mde(both)}',
+                f'- {NAME[ds]}: ITSA and MetaBaseline, higher by >= delta in '
                 f'{sum(s["verdict"] == stats.HIGHER for s in two)} of 6',
                 f'- {NAME[ds]}: MAML-EEG, MMR, SIML: {span([s["est"] for s in three])} pp, higher by >= delta in '
                 f'{sum(s["verdict"] == stats.HIGHER for s in three)} of 9, inconclusive in '
                 f'{sum(s["verdict"] == stats.INCONCLUSIVE for s in three)}, {mde(three)}',
-                f'- {NAME[ds]}: FACE: verdicts {", ".join(s["verdict"] for s in fc)}, {mde(fc)}']
+                f'- {NAME[ds]}: FACE: {span([s["est"] for s in fc])} pp, verdicts '
+                f'{", ".join(s["verdict"] for s in fc)}, {mde(fc)}']
+    v = [s['verdict'] for s in res.values()]
+    out.append(f'- both datasets: {v.count(stats.HIGHER)} of {len(v)} comparisons higher by >= delta, '
+               f'{v.count(stats.LOWER)} lower, {v.count(stats.INCONCLUSIVE)} inconclusive')
     return res
+
+
+def closed_kappa(ds, K):
+    """Closed-form kappa_K at the selected c, mean over folds."""
+    lin = R.get(('lin', ds), 'linear', f'{ds}.json')
+    return float(np.mean([lin['kappa_closed'][f][f'{lin["selected"][f][str(K)]["ebps"][1]:g}_{K}']
+                          for f in lin['selected']]))
+
+
+def weights(out):
+    """Fig. 2(a), (b): accuracy of EBPS with the weight fixed by hand, and the closed-form weight."""
+    for ds in ('faced', 'mped'):
+        gap = []
+        for K in KS[ds]:
+            r = R.get(('lin', ds), 'linear', f'{ds}.json')['results']
+            y = 100 * np.mean([r[s][str(K)]['weights'] for s in R.subjects(ds)], axis=0)
+            e, i = R.lin(ds, 'ebps', K).mean(), int(y.argmax())
+            gap.append(y[i] - e)
+            out.append(f'- {NAME[ds]} K={K}: best fixed weight {config.KAPPA_GRID[i]:g} ({y[i]:.2f}%); closed-form '
+                       f'weight {closed_kappa(ds, K):.2f} (EBPS {e:.2f}%, {y[i] - e:.2f} pp below)')
+        out.append(f'- {NAME[ds]}: EBPS at most {max(gap):.2f} pp below the best fixed weight')
 
 
 def gains(out, t3):
@@ -296,7 +325,7 @@ def gains(out, t3):
             f'- FACED gain difference with EBPS at kappa = 0 and FACE-PRE as references: '
             f'{span([s["est"] for s in d0])} ({", ".join(s["verdict95"] for s in d0)}; {mde(d0)})',
             f'- {mde(dp + d0)} over both references',
-            f'- FACED EBPS - FACE (Table III): {span([t3[("FACE", "faced", K)]["est"] for K in K3])}']
+            f'- FACED EBPS - FACE (Fig. 2(c)): {span([t3[("FACE", "faced", K)]["est"] for K in K3])}']
     st = stat('faced/population-FACE-PRE', R.lin('faced', 'population', 1) - R.face('faced', 'pre'), 'faced', 100247)
     out.append(f'- FACED population logistic regression - FACE-PRE: {num(st["est"])} {ci(st["ci95"])}')
     dm = [stat(f'mped/FACE/gain_difference/{K}', (R.lin('mped', 'ebps', K) - R.lin('mped', 'population', K))
@@ -354,8 +383,8 @@ def timing(out):
     dep_e, dep_f = e['deploy_per_call']['median'], f['deploy_per_call']['median']
     sel_share = e['inner_selection_per_fold']['median'] * 10 / e['estimated_total_s']
     out += [f'- source side per fold and held-out pair: EBPS {src:.3f} s; FACE pretraining {pre:.1f} s (median of '
-            f'{len(ft)}) plus meta-training {min(meta):.1f}-{max(meta):.1f} s per K_train; ratio '
-            f'{(pre + sum(meta)) / src:.0f}',
+            f'{len(ft)}) plus meta-training {min(meta):.1f}-{max(meta):.1f} s per K_train, together '
+            f'{pre + sum(meta):.1f} s; ratio {(pre + sum(meta)) / src:.0f}',
             f'- one deployment: EBPS {dep_e * 1e6:.0f} us ({e["n_weights"]} weights), FACE {dep_f * 1e3:.0f} ms; '
             f'ratio {dep_f / dep_e:.0f}; FACE updates {f["n_params_adapted"]} of {f["n_params_trainable"]} '
             f'trainable parameters in {f["adapter_steps"]} steps',
@@ -401,11 +430,7 @@ def discussion(out, t3):
             f'strict protocol; EBPS - FACE {span([s["est"] for s in sf], 1)}',
             f'- strict protocol, EBPS - FACE on FACED: {span([t3[("FACE", "faced", K)]["est"] for K in K3], 1)}']
     for ds in ('faced', 'mped'):
-        lin = R.get(('lin', ds), 'linear', f'{ds}.json')
-        kap = []
-        for K in KS[ds]:
-            v = [lin['kappa_closed'][f][f'{lin["selected"][f][str(K)]["ebps"][1]:g}_{K}'] for f in lin['selected']]
-            kap.append(float(np.mean(v)))
+        kap = [closed_kappa(ds, K) for K in KS[ds]]
         out.append(f'- closed-form kappa_K at the selected c, mean over folds, {NAME[ds]}: '
                    + ', '.join(f'K={K} {v:.2f}' for K, v in zip(KS[ds], kap)))
     for ds in ('faced', 'mped'):
@@ -465,13 +490,15 @@ def main():
            'minus comparator"; intervals are Bonferroni-adjusted simultaneous 90% intervals for claim-family items '
            'and unadjusted 95% intervals otherwise. MDE: minimum detectable effect at 80% power.', '']
     sections = [('III-A Data and II-C Ledoit-Wolf intensity', data_section, ()),
-                ('Table I. Claim families: reported items (complete family)', None, ()),
-                ('Table II and Section IV-A. Mean accuracy (%)', table2, ()),
-                ('Table III and Section IV-A. EBPS - M (pp), adjusted 90% intervals', table3, ()),
-                ('IV-B. Calibration gains', gains, ('t3',)),
-                ('IV-C. Role of the two shrinkage steps', shrinkage, ()),
-                ('IV-D. Computational cost', timing, ()),
-                ('IV-E. Decoder and reliability', decoder_section, ()),
+                ('III-D. Claim families: reported items (complete family)', None, ()),
+                ('Table I and Section IV-A. Mean accuracy (%)', accuracy_table, ()),
+                ('Fig. 2(c) and Section IV-A. EBPS - M (pp), adjusted 90% intervals', published_differences, ()),
+                ('Fig. 2(a), (b) and Section IV-B. Weight of the calibration trials', weights, ()),
+                ('IV-B. Other weights and covariance shrinkage', shrinkage, ()),
+                ('IV-C. Calibration gain', gains, ('t3',)),
+                ('IV-D. Reliability of individual differences (the activation patterns appear only in version 1 on arXiv)',
+                 decoder_section, ()),
+                ('IV-E. Computational cost', timing, ()),
                 ('V. Discussion', discussion, ('t3',)),
                 ('Abstract (counts)', abstract, ('t3',))]
     t3 = None
@@ -481,11 +508,11 @@ def main():
             out += ['| Claim | Primary quantity | FACED | MPED |', '|---|---|---|---|']
             out += [f'| {a} | {b} | {c} | {d} |' for a, b, c, d in FAMILIES]
         elif needs and t3 is None:
-            out.append('(needs Table III)')
+            out.append('(needs the differences of Fig. 2(c))')
         else:
             try:
                 r = fn(out, t3) if needs else fn(out)
-                if fn is table3:
+                if fn is published_differences:
                     t3 = r
             except Missing as e:
                 out.append(f'(not available: {e} is missing)')

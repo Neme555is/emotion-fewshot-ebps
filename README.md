@@ -1,9 +1,11 @@
-# Few-shot cross-subject EEG valence recognition: empirical-Bayes prototype shrinkage (EBPS)
+# EBPS: empirical-Bayes prototype shrinkage for few-shot cross-subject EEG emotion recognition
 
-This repository holds the code of a study of few-shot calibration for cross-subject EEG valence recognition
-with subjects and stimuli held out simultaneously. EBPS shrinks the class-prototype difference of a new subject
-toward the mean of the source subjects with a closed-form coefficient that adapts to the number of calibration
-trials; the covariance shrinkage is chosen on inner subjects. Deployment is one matrix-vector product.
+When a decoder is calibrated with a few labeled trials of a new subject, how much weight should these trials
+receive relative to the average of other subjects? EBPS computes this weight in closed form from the
+between-subject variance and the trial noise of the source subjects, and shrinks the difference between the two
+class means (prototypes) of the new subject accordingly. The covariance shrinkage is chosen on validation subjects.
+Deployment is one matrix-vector product. The study recognizes positive versus negative emotion (valence) with
+subjects and videos held out together.
 
 The study compares EBPS with the population model, MAP calibration, five published few-shot methods (ITSA,
 MetaBaseline, MAML-EEG, MMR, SIML) and a reimplementation of FACE on FACED (121 subjects) and MPED (23 subjects).
@@ -70,6 +72,7 @@ durations were measured with eight processes on a 16-core desktop CPU and one RT
 | 11 | `11_timing.py` | `timing.json` | one CPU thread and the GPU, minutes |
 | 12 | `12_figure_overview.py` | `figures/` | seconds |
 | 13 | `13_paper_numbers.py` | `paper_numbers.md`, `statistics.json` | seconds |
+| 14 | `14_figure_results.py` | `figures/` | seconds; needs steps 03 and 13 |
 
 Steps 04-06 and 10 keep finished folds or backbones and skip them when they are run again. MPED in steps 03-05
 needs the DE windows of step 02.
@@ -79,17 +82,22 @@ needs the DE windows of step 02.
 | Script | Paper |
 |---|---|
 | 01, 02 | Section III-A (excluded FACED subjects; MPED preprocessing and features) |
-| 03 | Tables II and III (population model, MAP calibration, EBPS); Sections II-C (Ledoit-Wolf intensity), IV-A, IV-B, IV-C; Section V (closed-form kappa) |
-| 04 | Tables II and III (published methods); Section V (gains of MAML-EEG and SIML) |
-| 05 | Tables II and III (FACE); Section IV-B (FACE-0, FACE-PRE); Section IV-D (duration of the full FACE evaluation); Section V |
+| 03 | Table I and Fig. 2 (population model, MAP calibration, EBPS, accuracy at fixed weights); Section II-C (Ledoit-Wolf intensity); Sections IV-A to IV-C |
+| 04 | Table I and Fig. 2(c) (published methods); Section V (gains of MAML-EEG and SIML) |
+| 05 | Table I and Fig. 2(c) (FACE); Section IV-C (meta-learned initialization, FACE-PRE); Section IV-E (duration of the full FACE evaluation) |
 | 06 | Section V (subjects held out only) |
-| 07 | Section V (offline transductive setting and online use) |
-| 08 | Section IV-E |
+| 07 | Section V (online use) |
+| 08 | Section IV-D |
 | 09 | Section V (limitations: horizontal EOG) |
 | 10 | Section V (deep backbones) |
-| 11 | Section IV-D; Abstract |
+| 11 | Section IV-E; Abstract |
 | 12 | Fig. 1 |
-| 13 | Table I and every number above, with the statistics of Section III-D |
+| 13 | Every number above, with the statistics of Section III-D |
+| 14 | Fig. 2 |
+
+Section, table and figure numbers refer to the current version of the paper. Version 1 on arXiv had a different
+order: its Table II is now Table I, the intervals of its Table III are drawn in Fig. 2(c), and its Table I (claim
+families) is written by script 13.
 
 ## Statistics
 
@@ -113,8 +121,8 @@ The code was ported from the code used for the paper and checked against its arc
   checked on the GPU used for the paper give records and embeddings identical to the archive, and the
   calibration of step 10 reproduces all records from the archived embeddings. Other GPUs or library versions
   may give slightly different results.
-- **Statistics and figure** (steps 12, 13): from the archived records, the statistics of the paper (estimates,
-  intervals, MDE) are identical, and Fig. 1 is pixel-identical.
+- **Statistics and figures** (steps 12-14): from the archived records, the statistics of the paper (estimates,
+  intervals, MDE) are identical, and Figs. 1 and 2 are pixel-identical.
 
 Timings (step 11 and the durations recorded by step 05) depend on the machine.
 

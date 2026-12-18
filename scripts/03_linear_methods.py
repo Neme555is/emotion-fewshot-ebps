@@ -5,7 +5,8 @@ usage: python scripts/03_linear_methods.py [faced] [mped] [--jobs N]
 
 Writes results/linear/<dataset>.json:
     results       {subject: {K: {method: mean accuracy over held-out pairs and draws}}}
-                  (balanced accuracy on MPED; methods are listed in ebps/evaluation.py)
+                  (balanced accuracy on MPED; methods are listed in ebps/evaluation.py; "weights" holds one
+                  accuracy per value of config.KAPPA_GRID)
     selected      {fold: {K: {method: configuration chosen on the inner targets}}}
     kappa_closed  {fold: {"c_K": closed-form kappa_K averaged over the held-out pairs}}
     lw_alpha      {fold: [Ledoit-Wolf shrinkage intensity of the outer source pool, one per held-out pair]}

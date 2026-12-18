@@ -7,7 +7,7 @@
 (c) Empirical-Bayes prototype shrinkage: Delta_hat lies on the segment from Delta_bar to Delta_t at the fraction
     kappa_K of its length from Delta_bar; a dimension line marks the two parts.
 (d) Linear decoder w = (Sigma_hat + rho mu I)^-1 Delta_hat.
-(e) Inner subjects choose (rho, c) for each K; the filled cell only illustrates that one pair is chosen.
+(e) Validation subjects choose (rho, c) for each K; the filled cell only illustrates that one pair is chosen.
 The geometry is illustrative: in (c) the ratio of tau to the noise radius matches the kappa_K drawn, and Delta_bar,
 Delta_t and Delta_hat point in the same directions in all panels, but lengths are not to scale.
 
@@ -174,10 +174,10 @@ def main():
     text(6.55, 1.27, r'$w = (\hat{\Sigma} + \rho\mu I)^{-1}\,\hat{\Delta}$', 7.5)
     text(6.55, 1.08, r'$\mu = \mathrm{tr}\,\hat{\Sigma}\,/\,d$', 6.5, GRAY)
     text((BOX_D[0] + BOX_D[2]) / 2, 0.735,
-         r'$s(x) = w^{\mathrm{T}}[x - (\frac{1}{2} - p^{+})\,\hat{\Delta}] > 0$: positive', 7)
+         r'$w^{\mathrm{T}}[x - (\frac{1}{2} - p^{+})\,\hat{\Delta}] > 0$: positive', 7)
 
-    # (e) Inner subjects
-    panel(BOX_E, '(e) Inner subjects', 'source subjects as targets')
+    # (e) Validation subjects
+    panel(BOX_E, '(e) Validation subjects', 'taken from the source subjects')
     text(BOX_E[0] + 0.07, 0.19, r'choose $(\rho, c)$ for each $K$', 6.8, ha='left')
     text(BOX_E[0] + 0.07, 0.08, 'by mean accuracy', 6.2, GRAY, ha='left')
     gx, gy, cell = 6.6, 0.05, 0.093

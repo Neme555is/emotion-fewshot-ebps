@@ -15,6 +15,8 @@ Methods (configurations in parentheses):
     kappa1          the target's prototype difference alone (rho in RHOS, kappa = 1)
     kappa0          the population decoder of EBPS (rho of ebps, kappa = 0)
     loo             kappa by leave-one-pair-out cross-validation on the calibration trials (rho in RHOS; K >= 2)
+    weights         list over KAPPA_GRID: EBPS with the weight fixed at each value instead of the closed form (rho of
+                    ebps); descriptive curves of Fig. 2, not used for any selection
 
 FACED reports accuracy; MPED reports balanced accuracy and uses the decision threshold of EBPS (p+ = 1/3).
 """
@@ -136,7 +138,7 @@ def _needed(s):
     """Configurations to score in the outer loop, per method."""
     ebps = {s['ebps'], s['ebps_c1']} | {s[m] for m in s if m.startswith('ebps_rho')}
     need = {'population': {s['population']}, 'map': {s['map']}, 'ebps': ebps,
-            'grid': {s['grid'], s['kappa1'], s['kappa0']}}
+            'grid': {s['grid'], s['kappa1']} | {(s['ebps'][0], x) for x in config.KAPPA_GRID}}
     if 'loo' in s:
         need['loo'] = {s['loo']}
     return need
@@ -148,6 +150,7 @@ def _record(s, a):
         out[m] = a['ebps'][s[m]]
     for m in ('grid', 'kappa1', 'kappa0'):
         out[m] = a['grid'][s[m]]
+    out['weights'] = [a['grid'][(s['ebps'][0], x)] for x in config.KAPPA_GRID]
     if 'loo' in s:
         out['loo'] = a['loo'][s['loo']][1]
     return out
@@ -196,7 +199,7 @@ def fold(ds, data, folds, k):
                 a = _scores(ds, src, pool_eval, T, X[cal], y[cal], X[te], y[te], K, select=need)
                 for m, v in _record(sel[K], a).items():
                     per.setdefault(m, []).append(v)
-            out[K] = {m: float(np.mean(v)) for m, v in per.items()}
+            out[K] = {m: np.mean(v, axis=0).tolist() for m, v in per.items()}
         res[s] = out
     return dict(fold=k, results=res, selected=sel, inner=inner,
                 kappa_closed={q: float(np.mean(v)) for q, v in kappas.items()}, lw_alpha=alphas)
